@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>100 Małych Radości</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #090717;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      cursor: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="wheelCanvas"></canvas>
+
+  <script>
+    // --- KONFIGURACJA WIZUALNA (zgodna z rolka.py: INTERVAL=13 * TICK_MS=35) ---
+    const TITLE_TEXT = "100 MAŁYCH RADOŚCI";
+    const INTERVAL_MS = 455; // 455 ms na hasło (identycznie jak w rolka.py)
+
+    const LOGICAL_SIZE = 900;
+    const CX = LOGICAL_SIZE / 2;
+    const CY = LOGICAL_SIZE / 2;
+    const R_IN = 128;
+    const R_TEXT = 144;
+    const R_MAX = 415;
+
+    // Paleta kolorów (od indygo przez róż po złoto)
+    const STOPS = [
+      [0.00, [92, 84, 214]],    // indygo
+      [0.35, [158, 86, 196]],   // fiolet
+      [0.68, [224, 114, 134]],  // ciepły róż
+      [1.00, [245, 201, 107]]   // złoto
+    ];
+
+    const PHRASES = [
+      "Pierwszy łyk gorącej kawy rano",
+      "Świeżo zmieniona, chłodna pościel",
+      "Zapach powietrza tuż po deszczu",
+      "Słońce na twarzy w chłodny dzień",
+      "Piątkowy wieczór bez budzika",
+      "Ulubiona piosenka w radiu",
+      "Cisza w domu o świcie",
+      "Ciepły prysznic po długim dniu",
+      "Zapach świeżo pieczonego chleba",
+      "Zielona fala na wszystkich światłach",
+      "Długa rozmowa bez patrzenia na zegar",
+      "Śmiech aż do łez z bliskimi",
+      "Spokojny spacer bez telefonu",
+      "Pierwszy dzień wiosny bez kurtki",
+      "Dobra książka w deszczowe popołudnie",
+      "Wiadomość od kogoś, o kim myślisz",
+      "Porządek na biurku przed pracą",
+      "Ciepły koc w zimowy wieczór",
+      "Smak ulubionego dania z dzieciństwa",
+      "Odkrycie nowej, świetnej muzyki",
+      "Sobotni poranek bez pośpiechu",
+      "Zachód słońca nad wodą",
+      "Szczery komplement od nieznajomego",
+      "Chwila tylko dla siebie w ciszy",
+      "Powrót do domu po udanej podróży",
+      "Zapach lasu po letniej burzy",
+      "Uczucie po dobrym treningu",
+      "Znalezienie pieniędzy w starej kurtce",
+      "Nocne niebo pełne gwiazd",
+      "Pierwszy śnieg za oknem",
+      "Kawa wypita na balkonie w słońcu",
+      "Ukończenie zadania odkładanego od dni",
+      "Ciepły powiew wiatru letnim wieczorem",
+      "Dźwięk deszczu stukającego o parapet",
+      "Spotkanie po latach jakby minął dzień",
+      "Świeże kwiaty w wazonie na stole",
+      "Chwila ulgi po ważnej rozmowie",
+      "Wolne miejsce parkingowe pod drzwiami",
+      "Zimna woda w upalny dzień",
+      "Wspólne gotowanie ulubionej kolacji",
+      "Szelest suchych liści pod butami",
+      "Pierwszy łyk herbaty z cytryną",
+      "Dobra energia od samego rana",
+      "Spontaniczny wyjazd za miasto",
+      "Film, który zostaje w głowie na dni",
+      "Poczucie, że wszystko jest na miejscu",
+      "Chwila bez żadnego planu na resztę dnia",
+      "Ciepłe światło lampki wieczorem",
+      "Uśmiech obcej osoby na ulicy",
+      "Zapach świeżo skoszonej trawy",
+      "Spokojny oddech po trudnym tygodniu",
+      "Otwarte okno w ciepłą noc",
+      "Pyszne śniadanie zjedzone powoli",
+      "Wspólne oglądanie ulubionego serialu",
+      "Niespodziewana dobra wiadomość",
+      "Szum fal na pustej plaży",
+      "Pierwsza truskawka w sezonie",
+      "Czyste auto po wyjściu z myjni",
+      "Wygodne dresy po powrocie do domu",
+      "Długa jazda autem przy dobrej muzyce",
+      "Zapach ulubionych perfum na szaliku",
+      "Słońce wpadające rano przez zasłony",
+      "Poczucie dumy z małego postępu",
+      "Chwila wdzięczności przed snem",
+      "Rozmowa, przy której mija cały stres",
+      "Świeżo zaparzona matcha lub kakao",
+      "Widok gór na horyzoncie",
+      "Niedzielne popołudnie bez obowiązków",
+      "Zrealizowany cel z listy marzeń",
+      "Spokój, gdy nikt niczego nie wymaga",
+      "Zapach książki prosto z księgarni",
+      "Chłodny wiatr w gorące popołudnie",
+      "Pierwszy kęs ciepłego croissanta",
+      "Wspomnienie, które wywołuje uśmiech",
+      "Cisza w pociągu o wschodzie słońca",
+      "Dobrze przespana, pełna noc",
+      "Światło świec w spokojny wieczór",
+      "Poczucie bezpieczeństwa przy bliskich",
+      "Mały prezent dany bez okazji",
+      "Dzień, w którym wszystko idzie gładko",
+      "Zapach morza jeszcze przed plażą",
+      "Chwila zachwytu nad zwykłym niebem",
+      "Ulubiony sweter w chłodny poranek",
+      "Satysfakcja po posprzątaniu pokoju",
+      "Melodia, od której robi się cieplej",
+      "Świadomość, że masz obok dobrych ludzi",
+      "Pierwszy ciepły wieczór na tarasie",
+      "Spokojna głowa przed zaśnięciem",
+      "Radość z czyjegoś małego sukcesu",
+      "Zwykły dzień, który okazuje się piękny",
+      "Zapach cynamonu i pomarańczy zimą",
+      "Chwila bez żadnego pośpiechu",
+      "Ciepła dłoń kogoś bliskiego",
+      "Krótka drzemka w środku dnia",
+      "Widok miasta nocą z góry",
+      "Poczucie lekkości po podjęciu decyzji",
+      "Ulubiony deser po dobrym obiedzie",
+      "Śmiech dziecka w domu",
+      "Wdzięczność za to, co już masz",
+      "Świadomość, że najlepsze trwa teraz."
+    ];
+
+    const canvas = document.getElementById("wheelCanvas");
+    const ctx = canvas.getContext("2d");
+
+    function createSeededRandom(seed) {
+      return function () {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      };
+    }
+
+    const stars = [];
+    const rand = createSeededRandom(42);
+    const starColors = ["#3b356b", "#5c5499", "#8d82c4"];
+    for (let i = 0; i < 95; i++) {
+      const x = 20 + rand() * (LOGICAL_SIZE - 40);
+      const y = 20 + rand() * (LOGICAL_SIZE - 40);
+      if (Math.hypot(x - CX, y - CY) > R_IN + 20) {
+        stars.push({
+          x,
+          y,
+          size: rand() > 0.66 ? 2 : 1.3,
+          color: starColors[Math.floor(rand() * starColors.length)]
+        });
+      }
+    }
+
+    function mixColor(c1, c2, t) {
+      return [
+        Math.round(c1[0] + (c2[0] - c1[0]) * t),
+        Math.round(c1[1] + (c2[1] - c1[1]) * t),
+        Math.round(c1[2] + (c2[2] - c1[2]) * t)
+      ];
+    }
+
+    function rgbString(rgb) {
+      return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+    }
+
+    function getPaletteColor(t) {
+      t = Math.max(0, Math.min(1, t));
+      for (let i = 0; i < STOPS.length - 1; i++) {
+        const [t0, c0] = STOPS[i];
+        const [t1, c1] = STOPS[i + 1];
+        if (t >= t0 && t <= t1) {
+          const localT = (t - t0) / (t1 - t0);
+          return rgbString(mixColor(c0, c1, localT));
+        }
+      }
+      return rgbString(STOPS[STOPS.length - 1][1]);
+    }
+
+    const spokeColors = PHRASES.map((_, i) =>
+      getPaletteColor(i / Math.max(1, PHRASES.length - 1))
+    );
+
+    function resizeCanvas() {
+      const size = Math.min(window.innerWidth, window.innerHeight) * 0.96;
+      const dpr = Math.max(window.devicePixelRatio || 1, 2);
+      canvas.style.width = `${size}px`;
+      canvas.style.height = `${size}px`;
+      canvas.width = Math.round(size * dpr);
+      canvas.height = Math.round(size * dpr);
+      const scale = (size * dpr) / LOGICAL_SIZE;
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    }
+
+    function drawWrappedCenteredText(text, x, y, maxWidth, lineHeight) {
+      const words = text.split(" ");
+      const lines = [];
+      let currentLine = words[0] || "";
+
+      for (let i = 1; i < words.length; i++) {
+        const testLine = currentLine + " " + words[i];
+        if (ctx.measureText(testLine).width <= maxWidth) {
+          currentLine = testLine;
+        } else {
+          lines.push(currentLine);
+          currentLine = words[i];
+        }
+      }
+      lines.push(currentLine);
+
+      const totalHeight = (lines.length - 1) * lineHeight;
+      const startY = y - totalHeight / 2;
+
+      for (let i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], x, startY + i * lineHeight);
+      }
+    }
+
+    let revealed = 0;
+    let startTime = performance.now();
+
+    function render(now) {
+      const elapsed = now - startTime;
+      const target = Math.min(PHRASES.length, Math.floor(elapsed / INTERVAL_MS) + 1);
+      revealed = target;
+
+      // 1. Tło główne
+      ctx.fillStyle = "#090717";
+      ctx.fillRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
+
+      // 2. Subtelne kręgi w tle
+      for (let r = R_MAX; r > R_IN; r -= 18) {
+        const factor = (r - R_IN) / (R_MAX - R_IN);
+        const shade = mixColor([24, 18, 52], [9, 7, 23], factor);
+        ctx.beginPath();
+        ctx.arc(CX, CY, r, 0, Math.PI * 2);
+        ctx.fillStyle = rgbString(shade);
+        ctx.fill();
+      }
+
+      // 3. Gwiazdy
+      for (const s of stars) {
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+        ctx.fillStyle = s.color;
+        ctx.fill();
+      }
+
+      // 4. Zewnętrzny pierścień
+      ctx.beginPath();
+      ctx.arc(CX, CY, R_MAX + 10, 0, Math.PI * 2);
+      ctx.strokeStyle = "#26204d";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // 5. Promienie z hasłami
+      ctx.font = '9.5px "Consolas", "Courier New", monospace';
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+
+      for (let i = 0; i < revealed; i++) {
+        const degCw = -90 + (360 / PHRASES.length) * i;
+        const rad = (degCw * Math.PI) / 180;
+        const x = CX + R_TEXT * Math.cos(rad);
+        const y = CY + R_TEXT * Math.sin(rad);
+
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rad);
+        ctx.fillStyle = spokeColors[i];
+        ctx.fillText(PHRASES[i], 0, 0);
+        ctx.restore();
+      }
+
+      // 6. Środkowa tarcza
+      ctx.beginPath();
+      ctx.arc(CX, CY, R_IN, 0, Math.PI * 2);
+      ctx.fillStyle = "#0d0a21";
+      ctx.fill();
+      ctx.strokeStyle = "#d4af37";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Tytuł u góry tarczy
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#b89f5d";
+      ctx.font = 'bold 8.5px Georgia, serif';
+      ctx.fillText(TITLE_TEXT, CX, CY - 56);
+
+      // Aktualne hasło na środku
+      if (revealed > 0) {
+        const idx = revealed - 1;
+        ctx.fillStyle = "#f7e7c4";
+        ctx.font = 'italic 16px Georgia, serif';
+        drawWrappedCenteredText(PHRASES[idx], CX, CY + 2, 204, 21);
+
+        // Licznik na dole tarczy
+        ctx.fillStyle = "#8b7fa8";
+        ctx.font = '10px "Consolas", "Courier New", monospace';
+        ctx.fillText(`№ ${idx + 1}`, CX, CY + 66);
+      }
+
+      if (revealed < PHRASES.length) {
+        requestAnimationFrame(render);
+      }
+    }
+
+    // Kliknięcie lub dotknięcie ekranu uruchamia animację od nowa
+    canvas.addEventListener("click", () => {
+      revealed = 0;
+      startTime = performance.now();
+      requestAnimationFrame(render);
+    });
+
+    window.addEventListener("resize", () => {
+      resizeCanvas();
+      render(performance.now());
+    });
+
+    resizeCanvas();
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>
