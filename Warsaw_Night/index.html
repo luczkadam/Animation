@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Warszawa Nocą — Animacja</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #080c1e;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    canvas {
+      width: 100%;
+      max-width: 900px;
+      height: auto;
+      border-radius: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="warsawCanvas" width="900" height="620"></canvas>
+
+  <script>
+    const canvas = document.getElementById("warsawCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Skalowanie pod ekrany Retina / 4K dla ostrego obrazu i tekstu
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = 900 * dpr;
+    canvas.height = 620 * dpr;
+    ctx.scale(dpr, dpr);
+
+    const HORIZON = -115;
+    const COLORS = {
+      gold: "#ffd76e",
+      warm: "#ffe8a5",
+      cream: "#f2e2c3",
+      sandstone: "#d4b080",
+      sandDark: "#a8845c",
+      red: "#da2c36",
+      white: "#f5f7fc",
+      yellow: "#f5c82d",
+      steel: "#b9cae0",
+      copperGreen: "#307a60"
+    };
+
+    const cX = (x) => 450 + x;
+    const cY = (y) => 310 - y;
+
+    function box(x, y, w, h, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(cX(x), cY(y + h), w, h);
+    }
+
+    function poly(pts, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(cX(pts[0][0]), cY(pts[0][1]));
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(cX(pts[i][0]), cY(pts[i][1]));
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function disc(x, y, r, color) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(cX(x), cY(y), r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function line(pts, color, width = 2) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(cX(pts[0][0]), cY(pts[0][1]));
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineTo(cX(pts[i][0]), cY(pts[i][1]));
+      }
+      ctx.stroke();
+    }
+
+    // Deterministyczny generator losowy (identyczny układ gwiazd i okien)
+    let seed = 42;
+    function rand() {
+      seed = (seed * 1664525 + 1013904223) % 4294967296;
+      return seed / 4294967296;
+    }
+
+    const STARS = [];
+    const LIGHTS = [];
+    const BEACONS = [];
+
+    while (STARS.length < 70) {
+      const sx = Math.floor(rand() * 870) - 435;
+      const sy = Math.floor(rand() * 325) - 30;
+      if (Math.hypot(sx - 115, sy - 225) > 35) {
+        STARS.push([sx, sy, [1.4, 1.8, 2.2][Math.floor(rand() * 3)]]);
+      }
+    }
+
+    // Okna i światła lotnicze — Varso Tower
+    for (let wy = HORIZON + 12; wy < HORIZON + 220; wy += 11) {
+      for (const wx of [-401, -390, -379, -367]) {
+        if (rand() > 0.35) LIGHTS.push([wx, wy, 5, 3]);
+      }
+    }
+    BEACONS.push([-377, HORIZON + 387]);
+
+    // Okna i światła — Pałac Kultury i Nauki
+    for (let wy = HORIZON + 88; wy < HORIZON + 182; wy += 12) {
+      for (let wx = -266; wx < -207; wx += 11) {
+        LIGHTS.push([wx, wy, 5, 6]);
+      }
+    }
+    BEACONS.push([-235, HORIZON + 347]);
+
+    // Okna — Złota 44
+    for (let i = 0; i < 14; i++) {
+      const yL = HORIZON + 14 + i * 15;
+      if (yL - 8 > HORIZON + 6) {
+        LIGHTS.push([-92 + (i % 3) * 10, yL - 6, 12, 3]);
+      }
+    }
+
+    // Okna i światła — Warsaw Spire
+    for (let wy = HORIZON + 14; wy < HORIZON + 195; wy += 14) {
+      for (const dx of [-14, -4, 6]) {
+        LIGHTS.push([12 + dx, wy, 6, 4]);
+      }
+    }
+    BEACONS.push([5, HORIZON + 266]);
+    BEACONS.push([19, HORIZON + 266]);
+
+    // Okna — Stare Miasto i Zamek Królewski
+    for (const [bx, bw, bh] of [[236, 26, 48], [263, 24, 54], [288, 26, 46]]) {
+      for (let wy = HORIZON + 10; wy < HORIZON + bh - 8; wy += 12) {
+        LIGHTS.push([bx + 6, wy, 4, 5]);
+        LIGHTS.push([bx + bw - 10, wy, 4, 5]);
+      }
+    }
+    for (let wy = HORIZON + 10; wy < HORIZON + 50; wy += 14) {
+      for (let wx = 324; wx < 420; wx += 13) {
+        LIGHTS.push([wx, wy, 5, 6]);
+      }
+    }
+
+    function drawStaticScene() {
+      // Nocne niebo (gradient)
+      for (let i = 0; i < 44; i++) {
+        const k = i / 43;
+        const r = Math.floor(12 + 28 * (1 - k));
+        const g = Math.floor(16 + 24 * (1 - k));
+        const b = Math.floor(40 + 42 * (1 - k));
+        box(-450, HORIZON + i * 10, 900, 11, `rgb(${r},${g},${b})`);
+      }
+
+      // Księżyc
+      disc(115, 225, 20, COLORS.cream);
+      disc(106, 231, 18, "rgb(15, 20, 46)");
+
+      // Wisła
+      for (let i = 0; i < 20; i++) {
+        const k = i / 19;
+        const r = Math.floor(20 - 10 * k);
+        const g = Math.floor(34 - 16 * k);
+        const b = Math.floor(72 - 30 * k);
+        box(-450, HORIZON - (i + 1) * 10, 900, 11, `rgb(${r},${g},${b})`);
+      }
+
+      // 1. Varso Tower
+      const x0 = -405;
+      box(x0, HORIZON, 56, 225, "rgb(32, 54, 84)");
+      box(x0 + 34, HORIZON, 22, 225, "rgb(22, 38, 62)");
+      box(x0 + 6, HORIZON + 225, 44, 42, "rgb(38, 64, 98)");
+      box(x0 + 32, HORIZON + 225, 18, 42, "rgb(25, 44, 70)");
+      box(x0 + 13, HORIZON + 267, 30, 28, "rgb(46, 76, 114)");
+      for (const rx of [x0 + 11, x0 + 22, x0 + 34, x0 + 45]) {
+        line([[rx, HORIZON], [rx, HORIZON + 225]], "rgb(78, 122, 168)", 1);
+      }
+      for (const rx of [x0 + 16, x0 + 28, x0 + 39]) {
+        line([[rx, HORIZON + 225], [rx, HORIZON + 267]], "rgb(86, 132, 178)", 1);
+      }
+      const spireX = x0 + 28;
+      line([[spireX, HORIZON + 295], [spireX, HORIZON + 385]], COLORS.steel, 2);
+      for (const barY of [HORIZON + 320, HORIZON + 345, HORIZON + 368]) {
+        line([[spireX - 5, barY], [spireX + 5, barY]], COLORS.steel, 1);
+      }
+
+      // 2. Pałac Kultury i Nauki
+      const cx = -235;
+      box(cx - 96, HORIZON, 192, 34, COLORS.sandDark);
+      box(cx - 92, HORIZON + 34, 184, 5, COLORS.cream);
+      for (let px = cx - 86; px < cx + 88; px += 12) {
+        box(px, HORIZON + 4, 5, 26, COLORS.sandstone);
+      }
+      box(cx - 76, HORIZON + 39, 152, 36, COLORS.sandstone);
+      box(cx - 78, HORIZON + 75, 156, 4, COLORS.cream);
+      for (const tx of [cx - 74, cx - 56, cx + 56, cx + 74]) {
+        poly([[tx - 3, HORIZON + 79], [tx + 3, HORIZON + 79], [tx, HORIZON + 92]], COLORS.cream);
+      }
+      box(cx - 42, HORIZON + 79, 84, 108, COLORS.sandstone);
+      for (let rx = cx - 34; rx < cx + 36; rx += 11) {
+        line([[rx, HORIZON + 79], [rx, HORIZON + 187]], COLORS.sandDark, 2);
+      }
+      box(cx - 47, HORIZON + 187, 94, 8, COLORS.cream);
+      for (const tx of [cx - 43, cx - 29, cx + 29, cx + 43]) {
+        box(tx - 3, HORIZON + 195, 6, 12, COLORS.sandstone);
+        poly([[tx - 4, HORIZON + 207], [tx + 4, HORIZON + 207], [tx, HORIZON + 219]], COLORS.cream);
+      }
+      box(cx - 25, HORIZON + 195, 50, 44, COLORS.sandstone);
+      box(cx - 27, HORIZON + 239, 54, 4, COLORS.cream);
+      disc(cx, HORIZON + 218, 12, COLORS.gold);
+      disc(cx, HORIZON + 218, 9, "rgb(34, 34, 52)");
+      line([[cx, HORIZON + 218], [cx, HORIZON + 225]], COLORS.cream, 2);
+      line([[cx, HORIZON + 218], [cx + 6, HORIZON + 218]], COLORS.cream, 2);
+      box(cx - 17, HORIZON + 243, 34, 24, COLORS.sandstone);
+      poly([[cx - 14, HORIZON + 267], [cx + 14, HORIZON + 267], [cx + 7, HORIZON + 292], [cx - 7, HORIZON + 292]], COLORS.cream);
+      line([[cx, HORIZON + 292], [cx, HORIZON + 345]], COLORS.cream, 3);
+
+      // 3. Złota 44
+      poly([[-112, HORIZON], [-48, HORIZON], [-50, HORIZON + 135], [-55, HORIZON + 198], [-104, HORIZON + 246], [-115, HORIZON + 145]], "rgb(42, 86, 134)");
+      poly([[-112, HORIZON], [-96, HORIZON], [-99, HORIZON + 145], [-92, HORIZON + 236], [-104, HORIZON + 246], [-115, HORIZON + 145]], "rgb(86, 152, 206)");
+      for (let i = 0; i < 14; i++) {
+        const yL = HORIZON + 14 + i * 15;
+        const yR = yL - 8;
+        if (yR > HORIZON + 6) {
+          line([[-110 + i * 0.5, yL], [-53 - i * 0.3, yR]], "rgb(135, 202, 242)", 2);
+        }
+      }
+
+      // 4. Warsaw Spire
+      const scx = 12, steps = 20, hTotal = 218;
+      const leftPts = [], rightPts = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const y = HORIZON + t * hTotal;
+        const halfW = 20 + 40 * ((t - 0.55) ** 2);
+        leftPts.push([scx - halfW, y]);
+        rightPts.push([scx + halfW, y]);
+      }
+      poly([...leftPts, ...rightPts.slice().reverse()], "rgb(48, 72, 108)");
+      poly([leftPts[steps - 2], leftPts[steps], rightPts[steps], rightPts[steps - 2]], "rgb(165, 198, 232)");
+      line([[scx, HORIZON], [scx, HORIZON + hTotal]], "rgb(95, 135, 178)", 1);
+      line([[scx - 7, HORIZON + hTotal], [scx - 7, HORIZON + hTotal + 46]], COLORS.steel, 2);
+      line([[scx + 7, HORIZON + hTotal], [scx + 7, HORIZON + hTotal + 46]], COLORS.steel, 2);
+
+      // 5. PGE Narodowy
+      const nx = 185, ny = HORIZON + 24, cols = 14;
+      for (let row = 0; row < 2; row++) {
+        const y0 = ny + row * 22, y1 = y0 + 22;
+        const wBot = 82 + row * 10, wTop = wBot + 10;
+        for (let c = 0; c < cols; c++) {
+          const t0 = c / cols, t1 = (c + 1) / cols;
+          poly([
+            [nx - wBot + t0 * 2 * wBot, y0],
+            [nx - wBot + t1 * 2 * wBot, y0],
+            [nx - wTop + t1 * 2 * wTop, y1],
+            [nx - wTop + t0 * 2 * wTop, y1]
+          ], (c + row) % 2 === 0 ? COLORS.red : COLORS.white);
+        }
+      }
+      box(nx - 104, ny + 44, 208, 6, COLORS.white);
+      for (let m = -5; m <= 5; m++) {
+        line([[nx + m * 17, ny + 50], [nx + m * 20, ny + 76]], "rgb(215, 224, 238)", 1);
+      }
+      line([[nx, ny + 50], [nx, ny + 96]], COLORS.white, 2);
+      box(nx, ny + 88, 16, 5, COLORS.white);
+      box(nx, ny + 83, 16, 5, COLORS.red);
+
+      // 6. Stare Miasto i Zamek Królewski
+      for (const [bx, bw, bh, bcol] of [
+        [236, 26, 48, "rgb(148, 86, 68)"],
+        [263, 24, 54, "rgb(176, 124, 76)"],
+        [288, 26, 46, "rgb(132, 74, 66)"]
+      ]) {
+        box(bx, HORIZON, bw, bh, bcol);
+        poly([[bx - 1, HORIZON + bh], [bx + bw + 1, HORIZON + bh], [bx + bw / 2, HORIZON + bh + 16]], "rgb(156, 52, 46)");
+      }
+      const zx0 = 316, zw = 114, zh = 58;
+      box(zx0, HORIZON, zw, zh, "rgb(152, 58, 52)");
+      poly([[zx0 - 3, HORIZON + zh], [zx0 + zw + 3, HORIZON + zh], [zx0 + zw - 8, HORIZON + zh + 16], [zx0 + 8, HORIZON + zh + 16]], "rgb(118, 42, 38)");
+      const tx = zx0 + zw / 2;
+      box(tx - 11, HORIZON + zh, 22, 34, "rgb(168, 66, 58)");
+      disc(tx, HORIZON + zh + 18, 6, COLORS.gold);
+      poly([[tx - 14, HORIZON + zh + 34], [tx + 14, HORIZON + zh + 34], [tx + 9, HORIZON + zh + 50], [tx - 9, HORIZON + zh + 50]], COLORS.copperGreen);
+      box(tx - 5, HORIZON + zh + 50, 10, 8, COLORS.cream);
+      poly([[tx - 8, HORIZON + zh + 58], [tx + 8, HORIZON + zh + 58], [tx, HORIZON + zh + 82]], COLORS.copperGreen);
+      line([[tx, HORIZON + zh + 82], [tx, HORIZON + zh + 94]], COLORS.gold, 2);
+
+      // 7. Most Świętokrzyski
+      const by = HORIZON - 16, px = 135, pylonTopY = by + 132;
+      for (const dx of [-115, -92, -70, -48, -26, 26, 48, 70, 92, 115, 138]) {
+        line([[px, pylonTopY - 8], [px + dx, by + 6]], "rgb(205, 218, 236)", 1);
+      }
+      box(-450, by, 900, 7, "rgb(54, 64, 88)");
+      box(-450, by + 7, 900, 2, COLORS.steel);
+      line([[px - 22, by - 22], [px, pylonTopY]], "rgb(226, 234, 245)", 5);
+      line([[px + 22, by - 22], [px, pylonTopY]], "rgb(226, 234, 245)", 5);
+      line([[px - 11, by + 56], [px + 11, by + 56]], "rgb(226, 234, 245)", 4);
+    }
+
+    // Strefy budynków i współrzędne subtelnego podpisu nad każdym obiektem
+    const LANDMARKS = [
+      { min: -445, max: -340, name: "VARSO TOWER", lx: -375, ly: 282 },
+      { min: -340, max: -130, name: "PAŁAC KULTURY I NAUKI", lx: -235, ly: 248 },
+      { min: -130, max: -35,  name: "ZŁOTA 44", lx: -82, ly: 145 },
+      { min: -35,  max: 65,   name: "WARSAW SPIRE", lx: 12, ly: 162 },
+      { min: 65,   max: 155,  name: "MOST ŚWIĘTOKRZYSKI", lx: 118, ly: 16 },
+      { min: 155,  max: 245,  name: "PGE NARODOWY", lx: 195, ly: 20 },
+      { min: 245,  max: 315,  name: "STARE MIASTO", lx: 275, ly: -28 },
+      { min: 315,  max: 445,  name: "ZAMEK KRÓLEWSKI", lx: 373, ly: 50 }
+    ];
+
+    const FW_COLS = ["#ff555f", "#ffd74b", "#5fd7ff", "#ffffff", "#cd82ff"];
+    const SHOWS = [
+      [15, 210, 175, FW_COLS[0]],
+      [75, 285, 200, FW_COLS[1]],
+      [140, 155, 190, FW_COLS[2]],
+      [205, 265, 170, FW_COLS[3]],
+      [270, 220, 205, FW_COLS[4]]
+    ];
+
+    let frame = 0;
+    let busX = -480;
+    let activeLabel = { name: "", lx: 0, ly: 0, alpha: 0 };
+
+    function animate() {
+      frame++;
+      const n = Math.floor(frame / 2);
+
+      drawStaticScene();
+
+      // Migotanie gwiazd, okien i świateł lotniczych
+      STARS.forEach(([sx, sy, sr], i) => {
+        if ((n + i) % 14 < 10) disc(sx, sy, sr, COLORS.cream);
+      });
+
+      LIGHTS.forEach(([lx, ly, lw, lh], i) => {
+        if ((Math.floor(n / 9) + i) % 6 !== 0) box(lx, ly, lw, lh, COLORS.warm);
+      });
+
+      if (Math.floor(n / 12) % 2 === 0) {
+        BEACONS.forEach(([bx, byPos]) => disc(bx, byPos, 3, COLORS.red));
+      }
+
+      // Nieskończony przejazd autobusu ZTM po moście
+      const by = HORIZON - 16;
+      busX += 1.5;
+      if (busX > 480) busX = -480;
+
+      box(busX, by + 9, 36, 6, COLORS.yellow);
+      box(busX, by + 15, 36, 5, COLORS.red);
+      disc(busX + 7, by + 9, 2.5, "#141419");
+      disc(busX + 29, by + 9, 2.5, "#141419");
+
+      // Subtelny napis nad budynkiem (płynne pojawianie się i zanikanie)
+      const busCenter = busX + 18;
+      const found = LANDMARKS.find((item) => busCenter >= item.min && busCenter < item.max);
+
+      if (found && (found.name === activeLabel.name || activeLabel.alpha < 0.05)) {
+        activeLabel.name = found.name;
+        activeLabel.lx = found.lx;
+        activeLabel.ly = found.ly;
+        activeLabel.alpha = Math.min(1, activeLabel.alpha + 0.05);
+      } else {
+        activeLabel.alpha = Math.max(0, activeLabel.alpha - 0.07);
+      }
+
+      if (activeLabel.alpha > 0.01 && activeLabel.name) {
+        ctx.save();
+        ctx.globalAlpha = activeLabel.alpha;
+        ctx.font = "600 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(225, 235, 252, 0.92)";
+        ctx.fillText(activeLabel.name, cX(activeLabel.lx), cY(activeLabel.ly));
+
+        ctx.strokeStyle = "rgba(255, 215, 110, 0.55)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(cX(activeLabel.lx - 14), cY(activeLabel.ly - 6));
+        ctx.lineTo(cX(activeLabel.lx + 14), cY(activeLabel.ly - 6));
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Odbicia w Wiśle
+      for (let r = 0; r < 15; r++) {
+        const ry = HORIZON - 26 - r * 12;
+        const rx = Math.sin(frame * 0.07 + r) * 14 + (((r * 53) % 720) - 360);
+        box(rx, ry, 32 - r, 2, "rgba(110, 135, 175, 0.65)");
+      }
+
+      // Zapętlone fajerwerki
+      const cycle = n % 340;
+      for (const [start, fx, fy, fcol] of SHOWS) {
+        const dt = cycle - start;
+        if (dt >= 0 && dt < 45) {
+          for (let k = 0; k < 18; k++) {
+            const ang = k * ((2 * Math.PI) / 18);
+            const dist = dt * 1.9;
+            const pxFw = fx + Math.cos(ang) * dist;
+            const pyFw = fy + Math.sin(ang) * dist - 0.04 * (dt ** 2);
+            disc(pxFw, pyFw, Math.max(1, 3 - dt * 0.05), fcol);
+          }
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
