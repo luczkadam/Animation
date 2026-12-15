@@ -2,7 +2,7 @@
 
 Animowana, obracająca się choinka 3D narysowana wyłącznie znakami tekstowymi, z padającym śniegiem w tle.
 
-Choinka rośnie od pnia w górę, potem pojawiają się złoty łańcuch, bombki, 170 lampek, gwiazda rozbłyskująca promieniami, prezenty i napis „MERRY CHRISTMAS” z bieżącym rokiem. Jeden pełny obrót trwa ok. 20 s, po czym animacja zaczyna się od nowa.
+Choinka rośnie od pnia w górę, potem pojawiają się złoty łańcuch, bombki, 170 lampek, gwiazda rozbłyskująca promieniami, prezenty i napis „WESOŁYCH ŚWIĄT” z bieżącym rokiem. Jeden pełny obrót trwa ok. 20 s, po czym animacja zaczyna się od nowa.
 
 ## Jak to działa
 
@@ -24,11 +24,6 @@ Całość to czysty JavaScript i `<canvas>`, bez żadnych bibliotek.
 - `script.js`: budowa sceny, renderowanie i animacja
 
 ## Uruchomienie lokalnie
+👉 **[Zobacz animację na żywo (GitHub Pages)](https://luczkadam.github.io/Animation/Christmas_Tree/)**
 
-Wystarczy otworzyć `index.html` w przeglądarce.
 
-## GitHub Pages
-
-1. Wrzuć pliki do repozytorium (albo do folderu w istniejącym repozytorium).
-2. Settings → Pages → Source: *Deploy from a branch*, gałąź `main`, folder `/ (root)`.
-3. Strona będzie pod adresem `https://<użytkownik>.github.io/<repozytorium>/` (jeśli pliki są w podfolderze, dopisz nazwę folderu na końcu adresu).
