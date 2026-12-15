@@ -1,0 +1,8 @@
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#06080e;color:#606878;overflow:hidden}
+body{display:grid;place-items:center;font:13px/1.4 Consolas,Menlo,"DejaVu Sans Mono","Courier New",monospace}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#wrap{position:relative;display:grid;justify-items:center;gap:6px}
+canvas{display:block;background:#06080e;cursor:pointer;touch-action:manipulation}
+#hint{font-size:13px;color:#606878;text-align:center;padding:0 8px}
