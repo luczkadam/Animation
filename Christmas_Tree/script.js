@@ -4,14 +4,18 @@ const TAU = Math.PI * 2;
 // ---------- scene constants (same as the Python version) ----------
 const GROUND = 0, Y0 = 0.30, Y1 = 3.25, R_BASE = 1.3;
 const T_GROW = [0.9, 6.2], T_GARLAND = [5.6, 8.6], T_BALLS = [6.2, 8.8], T_LIGHTS = [8.3, 10.8], T_GIFTS = [9.6, 11.0];
-const T_STAR = 11.2, T_MSG = 13.8;
+const T_STAR = 11.2, T_MSG = [0.9, 11.6];        // first letter .. last letter
 const SPIN = 17.77 * Math.PI / 180, LOOP = TAU / SPIN;
 const WHITE = [1, 1, 1], RED = [0.92, 0.12, 0.12], GOLD = [1, 0.78, 0.25], BAUBLE_GOLD = [1, 0.70, 0.18];
 const WARM = [1, 0.84, 0.42], GREEN_BOX = [0.15, 0.70, 0.30], BLUE_BOX = [0.15, 0.32, 0.95];
 const NEEDLE = 0, TRUNK = 1, TINSEL = 2, BALL = 3, LIGHT = 4, GIFT = 5;
 const CW = 9, CH = 14, COLS = 88, ROWS = 74, W = COLS * CW, H = ROWS * CH;
 const YEAR = new Date().getFullYear();
-const MESSAGE = "MERRY".split("").join(" ") + "   " + "CHRISTMAS".split("").join(" ") + "   " + String(YEAR).split("").join(" ");
+const MESSAGE = "WESOŁYCH ŚWIĄT " + YEAR;            // change the text here
+const MSG_N = MESSAGE.replace(/ /g, "").length;
+const MSG_PX = 30, MSG_ADV = Math.min(26, 760 / MESSAGE.length);   // font size and letter spacing (px)
+const MSG_X0 = (88 * 9 - MESSAGE.length * MSG_ADV) / 2 + MSG_ADV / 2, MSG_Y = (74 - 9.5) * 14;
+const bigLetters = [];
 const CAM_D = 7.0, CAM_Y = 1.165, HOR = 0.53 * H, F = 1262.0 * H / 1036;
 const DIM = [96, 104, 122], ACCENT = "rgb(255,196,90)", SIGN = "rgb(176,168,196)";
 
@@ -156,7 +160,7 @@ const flakeChars = Array.from("++++**..'", ch => ch.charCodeAt(0));
 for (let i = 0; i < NF; i++) FL.push({ x: snowR() * COLS, y: snowR() * ROWS, v: 2 + 4.5 * snowR(), s: snowR() * TAU, b: 0.45 + 0.7 * snowR(), c: flakeChars[Math.floor(snowR() * flakeChars.length)] });
 
 // ---------- per-frame buffers ----------
-const ch = new Uint8Array(NC), cr = new Float32Array(NC), cg = new Float32Array(NC), cb = new Float32Array(NC);
+const ch = new Uint16Array(NC), cr = new Float32Array(NC), cg = new Float32Array(NC), cb = new Float32Array(NC);
 const gr = new Float32Array(NC), gg = new Float32Array(NC), gb = new Float32Array(NC);
 const zb = new Float32Array(NC), win = new Int32Array(NC);
 const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -230,20 +234,29 @@ function frame(t) {
     star(sx, sy, (2.4 + 2.6 * on) * (1 + 0.05 * Math.sin(t * 2)), t, on, flash);
   }
 
-  // message
-  if (t > T_MSG) {
-    const row = ROWS - 11, x0 = Math.floor((COLS - MESSAGE.length) / 2);
-    const shown = Math.min(MESSAGE.length, Math.floor((t - T_MSG) * 18));
-    for (let r = row - 1; r <= row + 1; r++) for (let c = Math.max(x0 - 3, 0); c < Math.min(x0 + shown + 3, COLS); c++) ch[r * COLS + c] = 0;
-    const tints = [RED, GOLD, GREEN_BOX];
-    for (let i = 0; i < shown; i++) {
-      const chh = MESSAGE[i];
-      if (chh === " ") continue;
-      const tint = tints[(Math.floor(i / 2) + Math.floor(t * 1.5)) % 3], v = 0.85 + 0.25 * Math.sin(t * 5 + i);
-      const ci = row * COLS + x0 + i;
-      setCell(ci, chh.charCodeAt(0), Math.min(1, tint[0] * v), Math.min(1, tint[1] * v), Math.min(1, tint[2] * v));
-      gr[ci] = tint[0] * 0.15; gg[ci] = tint[1] * 0.15; gb[ci] = tint[2] * 0.15;
-    }
+  // message: big letters appear one by one while the tree is being built
+  bigLetters.length = 0;
+  const tints = [RED, GOLD, GREEN_BOX];
+  let shownRight = -1;
+  for (let i = 0, j = 0; i < MESSAGE.length; i++) {
+    const chh = MESSAGE[i];
+    if (chh === " ") continue;
+    const tj = T_MSG[0] + (T_MSG[1] - T_MSG[0]) * j / (MSG_N - 1);
+    j++;
+    const a = t - tj;
+    if (a < 0) continue;
+    const s = clamp(a / 0.35, 0, 1) - 1, scale = 1 + 2.70158 * s * s * s + 1.70158 * s * s;
+    const fl = Math.pow(clamp(1 - a / 0.5, 0, 1), 1.5);
+    const tint = tints[(Math.floor(j / 2) + Math.floor(t * 1.5)) % 3], v = 0.85 + 0.25 * Math.sin(t * 5 + i);
+    const rgb = tint.map(c => Math.min(1, c * v * (1 - fl) + fl));
+    const x = MSG_X0 + i * MSG_ADV;
+    bigLetters.push({ chh, x, scale, rgb, fl });
+    shownRight = Math.max(shownRight, x + MSG_ADV / 2);
+  }
+  if (shownRight > 0) {                                  // clear a band behind the letters
+    const c0 = Math.max(Math.floor((MSG_X0 - MSG_ADV) / CW), 0), c1 = Math.min(Math.ceil((shownRight + MSG_ADV / 2) / CW), COLS);
+    const r0 = Math.floor((MSG_Y - MSG_PX * 0.8) / CH), r1 = Math.ceil((MSG_Y + MSG_PX * 0.8) / CH);
+    for (let r = Math.max(r0, 0); r < Math.min(r1, ROWS); r++) for (let c = c0; c < c1; c++) ch[r * COLS + c] = 0;
   }
   for (let i = 0; i < NC; i++) if (ch[i] > 32) info.letters++;
   return info;
@@ -325,7 +338,19 @@ function draw(t, info, paused) {
     if (ch[i] <= 32) continue;
     const fs = "rgb(" + (cr[i] * 255 | 0) + "," + (cg[i] * 255 | 0) + "," + (cb[i] * 255 | 0) + ")";
     if (fs !== last) { ctx.fillStyle = fs; last = fs; }
-    ctx.fillText(STR[ch[i]], c * CW + CW / 2, r * CH + CH / 2 + 1);
+    ctx.fillText(STR[ch[i]] || String.fromCharCode(ch[i]), c * CW + CW / 2, r * CH + CH / 2 + 1);
+  }
+  // big message letters
+  ctx.font = "bold " + MSG_PX + "px " + MONO;
+  for (const L of bigLetters) {
+    const col = "rgb(" + (L.rgb[0] * 255 | 0) + "," + (L.rgb[1] * 255 | 0) + "," + (L.rgb[2] * 255 | 0) + ")";
+    ctx.save();
+    ctx.translate(L.x, MSG_Y);
+    ctx.scale(L.scale, L.scale);
+    ctx.shadowColor = col; ctx.shadowBlur = 8 + 18 * L.fl;
+    ctx.fillStyle = col;
+    ctx.fillText(L.chh, 0, 2);
+    ctx.restore();
   }
   // soft glow
   const d = gimg.data;
