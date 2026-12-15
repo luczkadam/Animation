@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Lamp Login</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Dynamically generated fireflies -->
+  <div id="fireflies-container" aria-hidden="true"></div>
+
+  <main class="scene">
+    <!-- Left side: interactive desk lamp -->
+    <div class="lamp-wrapper">
+      <div class="light-cone"></div>
+
+      <svg class="lamp-svg" viewBox="0 0 320 420" width="320" height="420">
+        <!-- Base and stand -->
+        <ellipse cx="140" cy="395" rx="65" ry="12" fill="#1e222d" />
+        <rect x="133" y="210" width="14" height="185" rx="6" fill="#2b3040" />
+        <path d="M140 215 Q140 130 195 115" stroke="#2b3040" stroke-width="14" fill="none" stroke-linecap="round" />
+
+        <!-- Bulb -->
+        <circle class="bulb" cx="215" cy="168" r="16" fill="#3a3f50" />
+
+        <!-- Lampshade -->
+        <polygon points="165,105 255,105 275,168 145,168" fill="#32384a" />
+        <ellipse cx="210" cy="105" rx="45" ry="8" fill="#434b63" />
+
+        <!-- Pull cord switch -->
+        <g id="pull-cord" class="pull-cord" role="button" tabindex="0" aria-label="Toggle lamp light">
+          <rect x="232" y="168" width="26" height="95" fill="transparent" />
+          <line x1="245" y1="168" x2="245" y2="242" stroke="#9aa3b8" stroke-width="2.5" />
+          <circle cx="245" cy="248" r="6" fill="#f6c453" />
+        </g>
+      </svg>
+      <span class="hint">Pull the cord</span>
+    </div>
+
+    <!-- Right side: login card -->
+    <section class="login-card" id="login-card" aria-hidden="true">
+      <h1>Good to See You</h1>
+      <p class="subtitle">Sign in to continue</p>
+
+      <form id="login-form" novalidate>
+        <label>
+          <span>Username or Email</span>
+          <input type="text" id="username-input" placeholder="Enter your username" autocomplete="off" />
+        </label>
+
+        <label>
+          <span>Password</span>
+          <input type="password" id="password-input" placeholder="••••••••" />
+        </label>
+
+        <!-- Runaway button stage with elastic tether -->
+        <div class="button-stage" id="button-stage">
+          <svg class="tether-svg" id="tether-svg" aria-hidden="true">
+            <line id="tether-line" x1="0" y1="0" x2="0" y2="0" />
+            <circle id="tether-anchor" cx="0" cy="0" r="4" />
+          </svg>
+          <button type="submit" id="login-btn" class="login-btn">Sign In</button>
+        </div>
+
+        <p id="error-message" class="error-message" role="alert" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
